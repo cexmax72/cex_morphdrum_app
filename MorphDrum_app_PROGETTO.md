@@ -1,6 +1,6 @@
 # MorphDrum standalone – scheda di progetto
 
-Stato (31/12/2026): v1.0.0 costruita e provata dall'utente, tutto ok, Launchpad compreso. Finestra di aiuto e icona aggiunte il 31/12/2026, **da provare**. Repository locale (ramo `main`), non ancora su GitHub.
+Stato (31/12/2026): v1.0.0 costruita e provata dall'utente, tutto ok, Launchpad compreso. Finestra di aiuto e icona aggiunte il 31/12/2026, **da provare**. Repository: https://github.com/cexmax72/cex_morphdrum_app (ramo `main`).
 
 ## Com'è fatto
 
