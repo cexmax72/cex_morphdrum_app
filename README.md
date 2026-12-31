@@ -29,13 +29,35 @@ Si apre dal tasto a destra di Launchpad, che mostra driver, frequenza e buffer (
 
 ## Launchpad e aiuto
 
-Il tasto **?** in alto a destra, o **F1**, apre la mappa del Launchpad: una pagina per ogni layout e una su come cambiare il numero di step. Si chiude con Close, Esc o un clic fuori.
+Il tasto **?** in alto a destra, o **F1**, apre la guida ai controller: una pagina per ogni layout del Launchpad, una su come cambiare il numero di step e una per il Roto-Control. Si chiude con Close, Esc o un clic fuori.
 
 ![Layout A: passi](docs/img/Help_layout_A.png)
 
 ![Layout B: esecuzione](docs/img/Help_layout_B.png)
 
 ![Numero di step](docs/img/Help_steps.png)
+
+## Roto-Control
+
+Il Melbourne Instruments **Roto-Control** regola i motori di sintesi: gli 8 pulsanti scelgono la voce, le manopole ne cambiano i suoni e le frecce **< >** cambiano pagina.
+
+![Roto-Control](docs/img/Help_roto.png)
+
+| Pagina | Manopole 1–8 |
+|---|---|
+| **1** | Pitch · Sweep · Time · Decay · FM · Ratio · Noise · Cutoff |
+| **2** | Gate · Drive · Pan · Level della voce, poi Morph · Mutate · Room · Width di tutto |
+
+Le manopole sono motorizzate: vanno da sole sul valore giusto quando cambi voce, richiami uno snapshot o usi il mouse. Pitch, Sweep e Pan vanno per numeri interi; per i valori più fini c'è il mouse.
+
+**La prima volta** va caricato il setup sul controller, con l'app ROTO-SETUP:
+
+1. Nel programma premi **?**, poi **Roto-Control** e **Save setup file** (è anche in [scripts/roto_setup.json](scripts/roto_setup.json)).
+2. Metti il Roto-Control in modo **MIDI** e scegli un setup **vuoto**: l'importazione sostituisce quello in uso.
+3. In ROTO-SETUP: **File > Import**. Se chiede di sovrascrivere un setup che ti serve, premi Cancel e scegline un altro.
+4. Chiudi ROTO-SETUP e accendi **Roto-Control** nella finestra Audio and MIDI.
+
+Usa i canali MIDI 12 e 11, CC 70–77 per le manopole e 80–87 per i pulsanti.
 
 ## Registrazione
 
@@ -49,7 +71,7 @@ Il tasto **?** in alto a destra, o **F1**, apre la mappa del Launchpad: una pagi
 
 **Open** e **Save** usano gli stessi file `.json` della versione Max, nei due sensi. Puoi anche trascinare un file sulla finestra. **Export MIDI** scrive il pattern come clip.
 
-Tasti: Spazio = Play / Stop, Ctrl+O = Open, Ctrl+S = Save, F1 = mappa del Launchpad, Esc = chiude impostazioni o mappa.
+Tasti: Spazio = Play / Stop, Ctrl+O = Open, Ctrl+S = Save, F1 = guida ai controller, Esc = chiude impostazioni o guida.
 
 ## Compilare
 

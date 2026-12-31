@@ -11,6 +11,7 @@ public:
 	// what the program does for the scripts: play and tempo are done here, the rest outside
 	std::function<void(const juce::String& what, double value)> onAsk;                  // audio, open, save, export, launchpad, and app:...
 	std::function<void(const juce::Array<juce::var>& bytes)> onLights;
+	std::function<void(int status, int number, int value)> onRoto;                     // to the Roto-Control
 	std::function<void(const juce::String& part, const juce::Array<juce::var>& list)> onDraw;
 	std::function<double(const juce::String&, double size, bool bold)> onMeasure;
 	juce::StringArray errors;
@@ -23,6 +24,7 @@ public:
 		o->setMethod("io", [this](const juce::var::NativeFunctionArgs& a) { return io(a); });
 		js.registerNativeObject("N", o);
 		check(js.execute(text(BinaryData::app_js, BinaryData::app_jsSize)), "app.js");
+		check(js.execute(text(BinaryData::roto_js, BinaryData::roto_jsSize)), "roto.js");
 	}
 	void start() { call("start", { folder.getChildFile("MorphDrum.app").getFullPathName().replaceCharacter('\\', '/'), 6 }); }
 	void tick(double now)
@@ -82,6 +84,7 @@ private:
 		else if (what == "ticks") core.push(Core::kRewind, 0, 0);
 		else if (what == "play") core.push(Core::kPlay, 0, num(1));
 		else if (what == "lights") { if (onLights && n > 1 && a.arguments[1].isArray()) onLights(*a.arguments[1].getArray()); }
+		else if (what == "roto") { if (onRoto) onRoto((int) num(1), (int) num(2), (int) num(3)); }
 		else if (what == "src") {
 			const auto s = str(1);
 			return s == "engine" ? text(BinaryData::md_engine_js, BinaryData::md_engine_jsSize) : s == "view" ? text(BinaryData::md_view_js, BinaryData::md_view_jsSize) : text(BinaryData::md_launchpad_js, BinaryData::md_launchpad_jsSize);

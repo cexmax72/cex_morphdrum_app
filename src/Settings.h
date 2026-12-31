@@ -38,17 +38,18 @@ public:
 	std::function<void()> onClose, onMidi;                                             // onMidi: clock or ports changed
 	std::function<void(bool)> onPad;
 	bool padWanted = false;
+	std::function<void(bool)> onRoto;
 
 	Settings(Audio& a, juce::PropertiesFile& p) : audio(a), prefs(p)
 	{
 		setTitle("Audio and MIDI");
 		setSize(820, 512);
 		for (auto* b : { &driver, &device, &output, &rate, &buffer, &notes, &clockFrom, &format, &stopAfter }) { addAndMakeVisible(b); b->setScrollWheelEnabled(false); }
-		for (auto* b : { &close, &panel, &test, &internal, &external, &follow, &pad, &folder, &atOnce, &withPlay, &onOff, &again }) addAndMakeVisible(b);
+		for (auto* b : { &close, &panel, &test, &internal, &external, &follow, &pad, &roto, &folder, &atOnce, &withPlay, &onOff, &again }) addAndMakeVisible(b);
 		place(driver, 0, 0, "Driver"); place(device, 0, 1, "Device"); place(output, 0, 2, "Output"); place(rate, 0, 3, "Sample rate"); place(buffer, 0, 4, "Buffer");
 		panel.setBounds(130, Y0 + 5 * DY, 126, 28); test.setBounds(261, Y0 + 5 * DY, 126, 28);
 		place(notes, 1, 0, "Notes from"); internal.setBounds(523, Y0 + 62, 126, 28); external.setBounds(654, Y0 + 62, 126, 28);
-		clockFrom.setBounds(523, Y0 + 98, 257, 28); clockFrom.setTitle("Clock from"); follow.setBounds(523, Y0 + 134, 257, 28); pad.setBounds(523, Y0 + 170, 257, 28);
+		clockFrom.setBounds(523, Y0 + 98, 257, 28); clockFrom.setTitle("Clock from"); follow.setBounds(523, Y0 + 134, 257, 28); pad.setBounds(523, Y0 + 170, 257, 28); roto.setBounds(523, Y0 + 226, 257, 28); pad.setTitle("Launchpad"); roto.setTitle("Roto-Control");
 		folder.setBounds(130, Y1, 257, 28); format.setBounds(130, Y1 + DY, 257, 28); format.setTitle("Format"); atOnce.setBounds(523, Y1, 126, 28); withPlay.setBounds(654, Y1, 126, 28); stopAfter.setBounds(523, Y1 + DY, 257, 28); stopAfter.setTitle("Stop after");
 		close.setBounds(732, 14, 50, 28); onOff.setBounds(708, 470, 74, 28); again.setBounds(700, 0, 82, 28);
 		format.addItem("WAV, 24 bit", 24); format.addItem("WAV, 16 bit", 16); format.addItem("WAV, 32 bit float", 32);
@@ -67,6 +68,7 @@ public:
 		external.onClick = [this] { prefs.setValue("external", true); midi(); };
 		follow.onClick = [this] { prefs.setValue("follow", !prefs.getBoolValue("follow", true)); midi(); };
 		pad.onClick = [this] { if (onPad) onPad(!padWanted); };
+		roto.onClick = [this] { if (onRoto) onRoto(!prefs.getBoolValue("roto", false)); };
 		folder.onClick = [this] {
 			chooser = std::make_unique<juce::FileChooser>("Folder of the recordings", audio.recFolder());
 			chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, [this](const juce::FileChooser& f) { if (f.getResult().isDirectory()) { prefs.setValue("recFolder", f.getResult().getFullPathName()); refresh(); } });
@@ -115,6 +117,7 @@ public:
 		internal.setToggleState(!ext, quiet); external.setToggleState(ext, quiet); clockFrom.setEnabled(ext); follow.setEnabled(ext);
 		follow.setToggleState(fol, quiet); follow.setButtonText(fol ? "Follow" : "Ignore");
 		pad.setToggleState(padWanted, quiet); pad.setButtonText(padWanted ? "On" : "Off");
+		{ const bool r = prefs.getBoolValue("roto", false); roto.setToggleState(r, quiet); roto.setButtonText(r ? "On" : "Off"); }
 		{ const auto d2 = audio.recFolder(); folder.setButtonText(d2.getParentDirectory().getFileName() + "\\" + d2.getFileName()); folder.setTooltip(d2.getFullPathName()); }
 		format.setSelectedId(prefs.getIntValue("recBits", 24), quiet); stopAfter.setSelectedId(prefs.getIntValue("recBars", 0) == 0 ? 1000 : prefs.getIntValue("recBars", 0), quiet);
 		atOnce.setToggleState(!wp, quiet); withPlay.setToggleState(wp, quiet);
@@ -137,10 +140,11 @@ public:
 		for (auto& h : { std::tuple { "Audio", 18, 54 }, std::tuple { "MIDI", 412, 54 }, std::tuple { "Recording", 18, Y1 - 28 } }) text(std::get<0>(h), (float) std::get<1>(h), (float) std::get<2>(h), 14, true, c(0xff9f45));
 		const auto lab = [&](const char* s, int x, int y) { text(s, (float) x, (float) y + 4, 13, false, c(0x86a5a5)); };
 		int i = 0; for (auto* s : { "Driver", "Device", "Output", "Sample rate", "Buffer" }) lab(s, 18, Y0 + DY * i++);
-		lab("Notes from", 412, Y0); lab("Clock", 412, Y0 + 62); lab("Clock from", 412, Y0 + 98); lab("Start / Stop", 412, Y0 + 134); lab("Launchpad", 412, Y0 + 170);
+		lab("Notes from", 412, Y0); lab("Clock", 412, Y0 + 62); lab("Clock from", 412, Y0 + 98); lab("Start / Stop", 412, Y0 + 134); lab("Launchpad", 412, Y0 + 170); lab("Roto-Control", 412, Y0 + 226);
 		lab("Folder", 18, Y1); lab("Format", 18, Y1 + DY); lab("Start", 412, Y1); lab("Stop after", 412, Y1 + DY);
 		text("C1 to G1 play the eight voices.", 412, (float) Y0 + 34, 12, false, c(0x86a5a5));
 		text(!padWanted ? "Found by itself when it is connected." : audio.padOpen() ? "Launchpad Mini MK3 found." : audio.padBusy ? "In use by another program." : "Not found: it is looked for every two seconds.", 412, (float) Y0 + 201, 12, false, c(0x86a5a5));
+		text(!prefs.getBoolValue("roto", false) ? "Eight knobs for the chosen voice. Setup file: ? > Roto-Control." : audio.rotoOpen() ? "Roto-Control found." : audio.rotoBusy ? "In use by another program." : "Not found: it is looked for every two seconds.", 412, (float) Y0 + 257, 12, false, c(0x86a5a5));
 		g.setColour(c(0x1a363c)); g.fillRect(0, 456, getWidth(), 1);
 		g.setColour(audio.ok() ? c(0x4cc9f0) : c(0xf25f9c)); g.fillEllipse(18, 480, 8, 8);
 		text(status, 34, 474, 13, false, c(0xe3f0ee));
@@ -169,6 +173,6 @@ private:
 #endif
 	juce::String status, problem;
 	juce::ComboBox driver, device, output, rate, buffer, notes, clockFrom, format, stopAfter;
-	juce::TextButton close { "Close" }, panel { "ASIO panel" }, test { "Test tone" }, internal { "Internal" }, external { "MIDI clock" }, follow { "Follow" }, pad { "Off" }, folder, atOnce { "At once" }, withPlay { "With Play" }, onOff { "Audio off" }, again { "Try again" };
+	juce::TextButton close { "Close" }, panel { "ASIO panel" }, test { "Test tone" }, internal { "Internal" }, external { "MIDI clock" }, follow { "Follow" }, pad { "Off" }, roto { "Off" }, folder, atOnce { "At once" }, withPlay { "With Play" }, onOff { "Audio off" }, again { "Try again" };
 	std::unique_ptr<juce::FileChooser> chooser;
 };

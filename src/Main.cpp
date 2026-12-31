@@ -21,11 +21,15 @@ public:
 		help.onClose = [this] { showHelp(false); };
 		panel.onClose = [this] { show(false); };
 		panel.onMidi = [this] { midi(); };
-		plugged = juce::MidiDeviceListConnection::make([this] { midi(true); padAt = 0; if (panel.isVisible()) panel.refresh(); });
+		plugged = juce::MidiDeviceListConnection::make([this] { midi(true); padAt = rotoAt = 0; if (panel.isVisible()) panel.refresh(); });
 		panel.onPad = [this](bool on) { host.engine("control", "Launchpad", on ? 1 : 0); };
 		host.onAsk = [this](const juce::String& w, double v) { juce::MessageManager::callAsync([s = juce::Component::SafePointer<Main>(this), w, v] { if (s != nullptr) s->ask(w, v); }); };
 		host.onLights = [this](const juce::Array<juce::var>& b) { audio.lights(b); };
 		audio.onPad = [this](const juce::Array<juce::var>& b) { host.send("pad", "", b); };
+		host.onRoto = [this](int st, int n, int v) { audio.toRoto(st, n, v); };
+		audio.onRoto = [this](const juce::Array<juce::var>& b) { if (b.size() == 3) host.send("roto", "in", b); };
+		panel.onRoto = [this](bool on) { prefs.setValue("roto", on); rotoAt = 0; if (!on) { host.send("roto", "off"); audio.findRoto(false); } panel.refresh(); };
+		help.onSave = [this] { saveSetup(); };
 		audio.onChange = [this] { state(); if (panel.isVisible()) panel.refresh(); };
 		setWantsKeyboardFocus(true);
 		setSize(1280, 720);
@@ -39,11 +43,12 @@ public:
 	~Main() override
 	{
 		stopTimer();
-		audio.onChange = nullptr; audio.onPad = nullptr;
+		audio.onChange = nullptr; audio.onPad = nullptr; audio.onRoto = nullptr;
 		audio.stopRecording();
 		host.engine("closing");
 		host.send("pad", "release");
 		host.send("padback", "");
+		host.send("roto", "off");
 		setLookAndFeel(nullptr);
 		prefs.saveIfNeeded();
 	}
@@ -125,6 +130,15 @@ private:
 			host.engine(then, slashes(f.getFullPathName()));
 		});
 	}
+	void saveSetup()
+	{
+		using F = juce::FileBrowserComponent;
+		chooser = std::make_unique<juce::FileChooser>("Save the setup for ROTO-SETUP", juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("MorphDrum_roto_setup.json"), "*.json");
+		chooser->launchAsync(F::saveMode | F::warnAboutOverwriting | F::canSelectFiles, [this](const juce::FileChooser& c) {
+			const auto f = c.getResult();
+			if (f != juce::File()) help.saved(f.replaceWithData(BinaryData::roto_setup_json, (size_t) BinaryData::roto_setup_jsonSize) ? "Saved: " + f.getFullPathName() : "Cannot write " + f.getFullPathName());
+		});
+	}
 	void rec()
 	{
 		if (core.rec == Core::recOff) { const auto e = audio.startRecording(); if (e.isNotEmpty()) host.engine("say", e); } else finish();
@@ -156,6 +170,7 @@ private:
 		if (const double b = core.clockBpm; b > 0 && prefs.getBoolValue("external", false) && now > bpmAt && std::abs(b - shownBpm) > 0.06) { bpmAt = now + 250; shownBpm = b; host.engine("settempo", std::round(b * 10) / 10); }
 		state();
 		if (panel.padWanted && now > padAt) { padAt = now + 2000; const bool had = audio.padOpen(), found = audio.findPad(true); if (found) host.send("padback", ""); if (found || had != audio.padOpen()) if (panel.isVisible()) panel.refresh(); }
+		if (now > rotoAt && prefs.getBoolValue("roto", false)) { rotoAt = now + 2000; const bool had = audio.rotoOpen(), busy = audio.rotoBusy, found = audio.findRoto(true); if (found) host.send("roto", "on"); if (found || had != audio.rotoOpen() || busy != audio.rotoBusy) if (panel.isVisible()) panel.refresh(); }
 		host.tick(now);
 	}
 
@@ -174,7 +189,7 @@ private:
 	std::unique_ptr<juce::FileChooser> chooser;
 	juce::MidiDeviceListConnection plugged;
 	juce::String last;
-	double padAt = 0, bpmAt = 0, shownBpm = 0;
+	double padAt = 0, rotoAt = 0, bpmAt = 0, shownBpm = 0;
 	bool wasGood = false;
 };
 

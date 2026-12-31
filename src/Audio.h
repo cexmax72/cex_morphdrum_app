@@ -9,6 +9,7 @@ public:
 	juce::AudioDeviceManager dm;
 	std::function<void()> onChange;                                                    // the sound card or its settings changed
 	std::function<void(const juce::Array<juce::var>&)> onPad;                          // bytes from the Launchpad, on the message thread
+	std::function<void(const juce::Array<juce::var>&)> onRoto;                         // bytes from the Roto-Control, on the message thread
 
 	Audio(Core& c, juce::PropertiesFile& p) : juce::Thread("MorphDrum without a sound card"), core(c), prefs(p)
 	{
@@ -142,7 +143,28 @@ public:
 		padOut->sendMessageNow(juce::MidiMessage(b.getData(), (int) b.getSize()));
 	}
 	bool padBusy = false;
-	void closeMidi() { ports.clear(); padIn.reset(); padOut.reset(); }
+
+	// ---------- Roto-Control ----------
+	bool rotoOpen() const { return rotoIn != nullptr && rotoOut != nullptr; }
+	bool findRoto(bool want)                                                           // true when it has just been found
+	{
+		if (!want) { rotoIn.reset(); rotoOut.reset(); rotoBusy = false; return false; }
+		const auto pick = [](const juce::Array<juce::MidiDeviceInfo>& l) { for (auto& d : l) if (d.name.containsIgnoreCase("Roto")) return d; return juce::MidiDeviceInfo(); };
+		const auto i = pick(juce::MidiInput::getAvailableDevices()), o = pick(juce::MidiOutput::getAvailableDevices());
+		if (i.identifier.isEmpty() || o.identifier.isEmpty()) { rotoIn.reset(); rotoOut.reset(); rotoBusy = false; return false; }
+		if (rotoOpen() && rotoIn->getIdentifier() == i.identifier) return false;
+		rotoIn.reset(); rotoOut.reset();
+		{ const juce::ScopedLock l(names); rotoId = i.identifier; }
+		rotoOut = juce::MidiOutput::openDevice(o.identifier);
+		rotoIn = juce::MidiInput::openDevice(i.identifier, this);
+		rotoBusy = !rotoOpen();
+		if (rotoBusy) { rotoIn.reset(); rotoOut.reset(); return false; }
+		rotoIn->start();
+		return true;
+	}
+	void toRoto(int st, int n, int v) { if (rotoOut != nullptr) rotoOut->sendMessageNow(juce::MidiMessage(st, n, v)); }
+	bool rotoBusy = false;
+	void closeMidi() { ports.clear(); padIn.reset(); padOut.reset(); rotoIn.reset(); rotoOut.reset(); }
 
 	// ---------- recording ----------
 	juce::File recFolder() const { const auto s = prefs.getValue("recFolder"); return s.isNotEmpty() ? juce::File(s) : juce::File::getSpecialLocation(juce::File::userMusicDirectory).getChildFile("MorphDrum"); }
@@ -225,13 +247,13 @@ private:
 #ifdef MORPHDRUM_TEST
 		{ const juce::ScopedLock l(names); raw.add((src->getIdentifier() == padId ? "pad: " : "other " + src->getName() + ": ") + juce::String::toHexString(d, n)); }
 #endif
-		bool notes, clk, pad;
-		{ const juce::ScopedLock l(names); const auto id = src->getIdentifier(); pad = id == padId; notes = id == noteId && !pad; clk = id == clockId && !pad; }
-		if (pad) {
+		bool notes, clk, pad, roto;
+		{ const juce::ScopedLock l(names); const auto id = src->getIdentifier(); pad = id == padId; roto = id == rotoId; notes = id == noteId && !pad; clk = id == clockId && !pad; }
+		if (pad || roto) {
 			if (n > 3 || d[0] >= 0xF0) return;
 			juce::Array<juce::var> b;
 			for (int i = 0; i < n; i++) b.add((int) d[i]);
-			juce::MessageManager::callAsync([w = juce::WeakReference<Audio>(this), b] { if (w != nullptr && w->onPad) w->onPad(b); });
+			juce::MessageManager::callAsync([w = juce::WeakReference<Audio>(this), b, roto] { if (w == nullptr) return; auto& f = roto ? w->onRoto : w->onPad; if (f) f(b); });
 			return;
 		}
 		if (notes && m.isNoteOn()) core.midi(0x90, m.getNoteNumber(), m.getVelocity(), t);
@@ -248,13 +270,13 @@ private:
 #endif
 	Core& core;
 	juce::PropertiesFile& prefs;
-	juce::String error, wanted, noteName, clockName, noteId, clockId, padId;
+	juce::String error, wanted, noteName, clockName, noteId, clockId, padId, rotoId;
 	bool off = false;
 	std::atomic<bool> live { false };
 	juce::CriticalSection names;
 	std::vector<std::unique_ptr<juce::MidiInput>> ports;
-	std::unique_ptr<juce::MidiInput> padIn;
-	std::unique_ptr<juce::MidiOutput> padOut;
+	std::unique_ptr<juce::MidiInput> padIn, rotoIn;
+	std::unique_ptr<juce::MidiOutput> padOut, rotoOut;
 	juce::TimeSliceThread writing { "MorphDrum recording" };
 	std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter> writer;
 	JUCE_DECLARE_WEAK_REFERENCEABLE(Audio)

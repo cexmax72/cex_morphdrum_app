@@ -1,4 +1,5 @@
-// "Launchpad map": the help window. The drawings come from scripts/launchpad_map.json, made from the Launchpad script itself.
+// "Controllers": the help window. The drawings of the Launchpad come from scripts/launchpad_map.json, made from its script;
+// the names on the Roto-Control come from scripts/roto_setup.json, the file it is set up with.
 #pragma once
 #include "Settings.h"
 #include "BinaryData.h"
@@ -6,25 +7,28 @@
 class Help : public juce::Component
 {
 public:
-	std::function<void()> onClose;
+	std::function<void()> onClose, onSave;
 	Help()
 	{
-		setTitle("Launchpad map");
+		setTitle("Controllers");
 		setBounds(40, 56, 1200, 654);
 		map = juce::JSON::parse(juce::String::fromUTF8(BinaryData::launchpad_map_json, BinaryData::launchpad_map_jsonSize));
-		const char* n[] = { "Layout A: steps", "Layout B: performance", "Number of steps" };
-		for (int i = 0; i < 3; i++) { auto* b = tabs.add(new juce::TextButton(n[i])); addAndMakeVisible(b); b->setBounds(210 + i * 176, 14, 170, 28); b->onClick = [this, i] { choose(i); }; }
+		setup = juce::JSON::parse(juce::String::fromUTF8(BinaryData::roto_setup_json, BinaryData::roto_setup_jsonSize));
+		const char* n[] = { "Launchpad: layout A", "Launchpad: layout B", "Launchpad: steps", "Roto-Control" };
+		for (int i = 0; i < 4; i++) { auto* b = tabs.add(new juce::TextButton(n[i])); addAndMakeVisible(b); b->setBounds(210 + i * 176, 14, 170, 28); b->onClick = [this, i] { choose(i); }; }
 		addAndMakeVisible(close); close.setBounds(1132, 14, 50, 28); close.onClick = [this] { if (onClose) onClose(); };
+		addChildComponent(save); save.setBounds(24, 484, 180, 28); save.onClick = [this] { if (onSave) onSave(); };
 		choose(0);
 	}
-	void choose(int i) { page = i; for (int k = 0; k < 3; k++) tabs[k]->setToggleState(k == i, juce::dontSendNotification); repaint(); }
+	void saved(const juce::String& s) { note = s; repaint(); }
+	void choose(int i) { page = i; note.clear(); save.setVisible(i == 3); for (int k = 0; k < 4; k++) tabs[k]->setToggleState(k == i, juce::dontSendNotification); repaint(); }
 	void paint(juce::Graphics& g) override
 	{
 		const auto c = [](juce::uint32 v) { return Look::c(v); };
 		const auto r = getLocalBounds().toFloat();
 		g.setColour(c(0x0f2328)); g.fillRoundedRectangle(r, 6); g.setColour(c(0x28474e)); g.drawRoundedRectangle(r.reduced(0.5f), 6, 1);
-		g.setColour(c(0x4cc9f0)); g.setFont(uiFont(16, true)); g.drawText("Launchpad map", 18, 14, 180, 28, juce::Justification::centredLeft);
-		drawing(g);
+		g.setColour(c(0x4cc9f0)); g.setFont(uiFont(16, true)); g.drawText("Controllers", 18, 14, 180, 28, juce::Justification::centredLeft);
+		if (page < 3) drawing(g); else roto(g);
 		float y = 62;
 		for (auto& l : lines()) {
 			if (l.second.isEmpty()) { y += y > 62 ? 8 : 0; g.setColour(c(0xff9f45)); g.setFont(uiFont(14, true)); g.drawText(l.first, 640, (int) y, 530, 22, juce::Justification::centredLeft); y += 25; continue; }
@@ -54,8 +58,40 @@ private:
 		if (p["ring"].size() == 2) { g.setColour(juce::Colour(0xffffe14a)); g.drawEllipse((float) p["ring"][0] - 26, (float) p["ring"][1] - 26, 52, 52, 4); }
 		if (auto* l = p["names"].getArray()) for (auto& v : *l) { const bool big = (int) v[2] == 1; g.setColour(big ? juce::Colour(0xffe3f0ee) : juce::Colour(0xff86a5a5)); g.setFont(uiFont(big ? 13 : 11, false)); g.drawText(v[3].toString(), juce::Rectangle<float>((float) v[0] - 110, (float) v[1] - 13, 110, 18), juce::Justification::centredRight, false); }
 	}
+	void roto(juce::Graphics& g)
+	{
+		const auto c = [](juce::uint32 v) { return Look::c(v); };
+		const auto put = [&](const juce::String& s, float x, float y, float w, double size, bool bold, juce::uint32 k) { g.setColour(c(k)); g.setFont(uiFont(size, bold)); g.drawText(s, juce::Rectangle<float>(x, y, w, 18), juce::Justification::centred, true); };
+		for (int p = 0; p < 2; p++) {
+			const float y = 62.0f + (float) p * 206;
+			g.setColour(juce::Colour(0xff0b0f11)); g.fillRoundedRectangle(24, y, 592, 190, 12);
+			g.setColour(c(0xff9f45)); g.setFont(uiFont(13, true)); g.drawText(p ? "Page 2" : "Page 1", 40, (int) y + 8, 200, 20, juce::Justification::centredLeft);
+			for (int k = 0; k < 8; k++) {
+				const float x = 34.0f + (float) k * 72; const bool all = p == 1 && k > 3;
+				const juce::Rectangle<float> d(x + 13, y + 42, 46, 46);
+				g.setColour(c(0x1b373d)); g.fillEllipse(d); g.setColour(all ? c(0x4cc9f0) : c(0xff9f45)); g.drawEllipse(d, 3); g.fillRect(x + 34.5f, y + 42, 3.0f, 16.0f);
+				put(setup["knobs"][p * 8 + k]["controlName"].toString(), x, y + 94, 72, 13, true, 0xe3f0ee);
+				g.setColour(k == 0 ? c(0xff9f45) : c(0x1b373d)); g.fillRoundedRectangle(x + 5, y + 134, 62, 30, 4);
+				put(setup["buttons"][p * 8 + k]["controlName"].toString(), x + 5, y + 140, 62, 12.5, k == 0, k == 0 ? 0x141414 : 0xe3f0ee);
+			}
+		}
+		if (note.isNotEmpty()) { g.setColour(c(0xe3f0ee)); g.setFont(uiFont(12.5, false)); g.drawFittedText(note, 24, 520, 592, 36, juce::Justification::topLeft, 2); }
+	}
 	std::vector<std::pair<juce::String, juce::String>> lines() const
 	{
+		if (page == 3) return {
+			{ "Knobs and buttons", "" },
+			{ "Buttons", "Choose the voice, on both pages. The one that is lit is the voice in the window." },
+			{ "Orange knobs", "The twelve sounds of the chosen voice." },
+			{ "Blue knobs", "Morph, Mutate, Room and Width, for all the voices." },
+			{ "Arrows < >", "The arrows of the Roto-Control change page." },
+			{ "Motors", "The knobs move by themselves when you choose a voice, recall a snapshot or use the mouse." },
+			{ "Pitch, Sweep, Pan", "They go in whole numbers. For finer values use the mouse." },
+			{ "The first time", "" },
+			{ "1. Save", "Save the setup file with the button on the left." },
+			{ "2. Choose", "Put the Roto-Control in MIDI mode and choose an empty setup: the import replaces the one in use." },
+			{ "3. Import", "In ROTO-SETUP: File > Import. If it asks to overwrite a setup you need, press Cancel and choose another one." },
+			{ "4. Switch on", "Close ROTO-SETUP, then switch on Roto-Control in Audio and MIDI. One program at a time can use it." } };
 		if (page == 0) return {
 			{ "Pads", "" },
 			{ "Rows 1 to 6", "The steps of the chosen voice, 48 on a page. Press to switch a step on or off in pattern A or B. In Live they are only shown." },
@@ -103,6 +139,6 @@ private:
 			{ "All voices", "The number of steps is the same for the eight voices." },
 			{ "Nothing is lost", "Steps after the end stay in memory and come back when you make the pattern longer." } };
 	}
-	juce::var map; int page = 0;
-	juce::OwnedArray<juce::TextButton> tabs; juce::TextButton close { "Close" };
+	juce::var map, setup; int page = 0; juce::String note;
+	juce::OwnedArray<juce::TextButton> tabs; juce::TextButton close { "Close" }, save { "Save setup file" };
 };

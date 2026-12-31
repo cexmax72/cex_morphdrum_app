@@ -120,12 +120,14 @@ function tick(now, st, l, r, on) {
 	if (on !== wasOn) { wasOn = on; eng.msg('running', on); }
 	if (now >= nextMeter) { nextMeter = now + 50; parts.top.msg('meter', 0, l); parts.top.msg('meter', 1, r); N.io('metered'); }
 	for (const t of Array.from(tasks)) if (tasks.has(t) && now >= t.due) { if (t.every) t.due = Math.max(now, t.due + t.interval); else tasks.delete(t); t.f(); }
+	ROTO.tick(now);
 	for (const p of NAMES_) if (parts[p].g.dirty) parts[p].g.go();
 }
 function setapp(json) { Object.assign(A, JSON.parse(json)); parts.top.g.redraw(); }
 function cmd(where, n, ...a) {
 	if (where === 'eng') return eng.msg(n, ...a);
 	if (where === 'pad') { pressing = true; pad.run('inlet = 1'); try { for (const b of a) pad.msg('msg_int', b); } finally { pressing = false; pad.run('inlet = 0'); } return; }
+	if (where === 'roto') return ROTO[n](...a);
 	if (where === 'padback') { pad.run('on = 0; update()'); return; }      // plugged in again: the lights start from nothing
 	return parts[where].msg(n, ...a);
 }

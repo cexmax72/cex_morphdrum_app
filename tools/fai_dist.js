@@ -9,7 +9,7 @@ fs.copyFileSync(path.join(ROOT, 'LICENSE'), path.join(dir, 'LICENSE.txt')); fs.c
 fs.writeFileSync(path.join(dir, 'LEGGIMI.txt'), `MorphDrum per Windows a 64 bit
 
 Estrai la cartella dove vuoi e apri MorphDrum.exe. Non si installa niente.
-Il tasto ? (o F1) apre la mappa del Launchpad.
+Il tasto ? (o F1) apre la guida a Launchpad e Roto-Control.
 Impostazioni e pattern restano in %APPDATA%\\Cex\\MorphDrum.
 
 Guida e codice sorgente: https://github.com/cexmax72/cex_morphdrum_app

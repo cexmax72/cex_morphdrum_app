@@ -138,6 +138,36 @@ int main(int argc, char** argv)
 		}
 		h.send("pad", "release"); ok(true, "release"); ok(h.errors.isEmpty(), "no script errors", h.errors.joinIntoString(" | "));
 	}
+	// ---------- Roto-Control (as MIDI bytes) ----------
+	{
+		Rig r(work.getChildFile("o")); auto& h = r.host; std::map<int, int> to; int sent = 0; h.onRoto = [&](int st, int n, int v) { to[(st & 15) * 128 + n] = v; sent++; };
+		const auto cc = [&](int page, int n, int v) { h.send("roto", "in", { 0xB0 | (11 - page), n, v }); };
+		const auto at = [&](int page, int n) { const auto i = to.find((11 - page) * 128 + n); return i == to.end() ? -1 : i->second; };
+		const auto num = [&](const char* s) { return (double) h.peek(s); };
+		r.run(0.2); cc(0, 70, 100); ok(sent == 0 && num("S[0][0]") == 33, "Roto-Control off: nothing goes in or out");
+		h.send("roto", "on"); r.run(0.2); ok(sent == 32 && at(0, 80) == 127 && at(0, 81) == 0 && at(1, 80) == 127, "16 knobs and 16 lights at the start", juce::String(sent));
+		sent = 0; r.run(1); ok(sent == 0, "then silence", juce::String(sent));
+		const auto names = h.evaluate("JSON.stringify(ROTO_PAGES)");
+		int b1 = 0, b2 = 0, b3 = 0;
+		for (int p = 0; p < 2; p++) for (int k = 0; k < 8; k++) {
+			const juce::String n = h.evaluate("ROTO_PAGES[" + juce::String(p) + "][" + juce::String(k) + "]").toString(); const bool all = p == 1 && k > 3;
+			const juce::String what = all ? "C." + n : "S[sel][SND.indexOf('" + n + "')]", lo = all ? "CTL." + n + "[0]" : "SNDT[SND.indexOf('" + n + "')][1]", hi = all ? "CTL." + n + "[1]" : "SNDT[SND.indexOf('" + n + "')][2]";
+			cc(p, 70 + k, 1); cc(p, 70 + k, 0); b1 += std::abs((double) h.peek(what) - (double) h.peek(lo)) > 1e-9; cc(p, 70 + k, 127); b1 += std::abs((double) h.peek(what) - (double) h.peek(hi)) > 1e-9;
+			double last = -1e9; for (int v = 0; v < 128; v++) { cc(p, 70 + k, v); const double x = h.peek(what); b2 += x < last; last = x; }
+			// left alone, a motor may only settle on the nearest value
+			to.clear(); cc(p, 70 + k, 90); r.run(0.6); b3 += at(p, 70 + k) >= 0 && std::abs(at(p, 70 + k) - 90) > 1;
+		}
+		ok(!b1 && !b2 && !b3, "16 knobs from end to end", juce::String(b1) + " " + juce::String(b2) + " " + juce::String(b3));
+		cc(0, 71, 64); cc(1, 72, 64); ok(num("S[0][1]") == 0 && num("S[0][10]") == 0, "the centre of Sweep and Pan is 0");
+		r.run(0.6); sent = 0; cc(0, 70, 50); r.run(0.2); ok(sent == 0, "a knob in the hand is left alone");
+		r.run(0.6); h.engine("dial", "Pitch", 61.3); r.run(0.2); const int pitch = at(0, 70); cc(0, 70, pitch); ok(std::abs(num("S[0][0]") - 61.3) < 1e-9, "the motor that arrives does not round the value of the mouse", juce::String(num("S[0][0]")));
+		cc(1, 83, 127); cc(1, 83, 0); r.run(0.1); ok(num("sel") == 3 && at(0, 83) == 127 && at(0, 80) == 0 && at(1, 83) == 127 && at(0, 70) == (int) h.evaluate("ROTO.place('Pitch',eng.run('S[3][0]'))"), "a button chooses the voice, the knobs follow");
+		h.engine("select", 6); r.run(0.1); ok(at(0, 86) == 127 && at(0, 83) == 0, "voice chosen in the window: the light follows");
+		h.engine("arming", 1); h.engine("snap", 0); const int before = at(0, 73); h.engine("dial", "Decay", 3000); h.engine("control", "Morph", 100); r.run(0.2); const int moved = at(0, 73), morph = at(1, 74); h.engine("snap", 0); r.run(0.2);
+		ok(moved != before && at(0, 73) == before && morph == 127 && at(1, 74) != 127, "a snapshot moves the knobs back");
+		sent = 0; h.send("roto", "in", { 0xBF, 70, 5 }); h.send("roto", "in", { 0x90, 70, 5 }); r.run(0.1); ok(num("sel") == 6 && sent == 0, "other channels are ignored");
+		h.send("roto", "off"); ok(at(0, 86) == 0 && at(1, 86) == 0, "off: lights out"); ok(h.errors.isEmpty(), "no script errors", h.errors.joinIntoString(" | "));
+	}
 	// ---------- weight ----------
 	{
 		Rig r(work.getChildFile("w")); r.host.engine("play"); r.run(0.2); const double t0 = juce::Time::getMillisecondCounterHiRes(); for (int i = 0; i < 1875; i++) { r.now += 256 / 48.0; r.core.process(r.L.data(), r.R.data(), 256, r.now); } const double t1 = juce::Time::getMillisecondCounterHiRes();

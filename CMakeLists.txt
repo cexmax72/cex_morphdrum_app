@@ -13,7 +13,7 @@ else()
     FetchContent_Declare(JUCE GIT_REPOSITORY https://github.com/juce-framework/JUCE.git GIT_TAG 9.0.6 GIT_SHALLOW TRUE)
     FetchContent_MakeAvailable(JUCE)
 endif()
-juce_add_binary_data(MorphDrumScripts SOURCES src/app.js scripts/md_engine.js scripts/md_view.js scripts/md_launchpad.js scripts/launchpad_map.json)
+juce_add_binary_data(MorphDrumScripts SOURCES src/app.js src/roto.js scripts/roto_setup.json scripts/md_engine.js scripts/md_view.js scripts/md_launchpad.js scripts/launchpad_map.json)
 
 juce_add_gui_app(MorphDrum PRODUCT_NAME "MorphDrum" COMPANY_NAME "Cex" VERSION ${PROJECT_VERSION}
     ICON_BIG icon/MorphDrum.png ICON_SMALL icon/MorphDrum_small.png)
