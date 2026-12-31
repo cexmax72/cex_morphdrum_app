@@ -6,10 +6,12 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'morphdrum_')), dir = path.joi
 fs.mkdirSync(dir); fs.mkdirSync(DIST, { recursive: true });
 fs.copyFileSync(EXE, path.join(DIST, 'MorphDrum.exe')); fs.copyFileSync(EXE, path.join(dir, 'MorphDrum.exe'));
 fs.copyFileSync(path.join(ROOT, 'LICENSE'), path.join(dir, 'LICENSE.txt')); fs.copyFileSync(path.join(ROOT, 'docs/CREDITI.md'), path.join(dir, 'CREDITI.md'));
+fs.copyFileSync(path.join(ROOT, 'scripts/roto_setup.json'), path.join(dir, 'MorphDrum_roto_setup.json'));
 fs.writeFileSync(path.join(dir, 'LEGGIMI.txt'), `MorphDrum per Windows a 64 bit
 
 Estrai la cartella dove vuoi e apri MorphDrum.exe. Non si installa niente.
 Il tasto ? (o F1) apre la guida a Launchpad e Roto-Control.
+MorphDrum_roto_setup.json va importato una volta nel Roto-Control con ROTO-SETUP: scegli prima un setup vuoto, l'importazione sostituisce quello in uso.
 Impostazioni e pattern restano in %APPDATA%\\Cex\\MorphDrum.
 
 Guida e codice sorgente: https://github.com/cexmax72/cex_morphdrum_app
