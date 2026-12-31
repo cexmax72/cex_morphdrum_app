@@ -8,7 +8,7 @@ Suoni, pattern, interfaccia e Launchpad sono quelli di [MorphDrum per Max](https
 
 ## Avvio
 
-Apri `MorphDrum.exe`. Non si installa niente. La prima volta parte con l'audio di Windows e mostra la finestra **Audio and MIDI**; poi ricorda scheda, porte, finestra e pattern.
+Scarica `MorphDrum-Windows.zip` dall'[ultima release](https://github.com/cexmax72/cex_morphdrum_app/releases/latest), estrailo e apri `MorphDrum.exe`. Non si installa niente. Il programma non è firmato, quindi Windows può mostrare un avviso. La prima volta parte con l'audio di Windows e mostra la finestra **Audio and MIDI**; poi ricorda scheda, porte, finestra e pattern.
 
 ## Audio e MIDI
 
@@ -62,4 +62,4 @@ cmake --build C:\build\cex_morphdrum_app --target MorphDrum
 
 ## Licenza
 
-GNU AGPL v3 (`LICENSE`), come la versione aperta di JUCE. ASIO is a trademark and software of Steinberg Media Technologies GmbH.
+GNU AGPL v3 (`LICENSE`), come la versione aperta di JUCE. Gli altri autori sono nei [crediti](docs/CREDITI.md). ASIO is a trademark and software of Steinberg Media Technologies GmbH.

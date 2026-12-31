@@ -34,3 +34,7 @@ Provato il 31/12/2026: Focusrite USB ASIO a 64 e 128 campioni, 44,1 e 96 kHz; dr
 Launchpad vero: risponde al programma sulla porta giusta; un messaggio di Steps + messo in quella porta cambia gli step.
 
 Non provato: clock e note MIDI da uno strumento vero, scheda staccata mentre suona.
+
+## Release
+
+Compila, `node tools/fai_dist.js`, note in `docs/release/<tag>.md`, commit e push, poi push del tag `v*`: GitHub Actions crea la release con `dist/MorphDrum-Windows.zip`.
