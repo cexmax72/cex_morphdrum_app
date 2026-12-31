@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MorphDrum standalone, mockup</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#050c0e;color:#c9d9d8;font:14px/1.45 "Segoe UI",system-ui,sans-serif;padding:16px}
+.ctl{max-width:1280px;margin:0 auto 14px;display:flex;flex-wrap:wrap;gap:10px 26px;align-items:center}
+.ctl div{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.ctl b{font-weight:600;margin-right:4px}
+.ctl button{background:#10252a;color:#e3f0ee;border:1px solid #28474e;border-radius:4px;padding:6px 11px;font:inherit;cursor:pointer}
+.ctl button[aria-pressed=true]{background:#e3f0ee;color:#141414;border-color:#e3f0ee}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:1px}
+#win{margin:0 auto;border:1px solid #28474e;border-radius:8px 8px 4px 4px;overflow:hidden;background:#0b1a1e;box-shadow:0 14px 50px #000}
+#bar{height:30px;background:#081316;display:flex;align-items:center;padding:0 0 0 12px;font-size:12px;color:#9db4b4}#bar span{flex:1}#bar i{font-style:normal;width:44px;text-align:center}
+#view{position:relative;overflow:hidden}
+#stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0}
+#stage canvas{position:absolute;touch-action:none}
+#set{position:absolute;display:none;background:#0f2328;color:#e3f0ee;font-size:13px;z-index:3}
+#set.on{display:flex;flex-direction:column}
+#shade{position:absolute;inset:46px 0 0 0;background:#050c0ecc;display:none;z-index:2}
+header{display:flex;align-items:center;gap:12px;padding:14px 18px 10px}header h2{margin:0;font-size:16px;color:#4cc9f0;flex:1}
+#set button,#set select{font:13px "Segoe UI",sans-serif;color:#e3f0ee;background:#1b373d;border:0;border-radius:3px;height:28px;padding:0 10px;cursor:pointer}
+#set select{width:100%}#set button.hi{background:#ff9f45;color:#141414;font-weight:600}#set button.cy{background:#4cc9f0;color:#141414;font-weight:600}
+#body{display:grid;gap:0 26px;padding:0 18px;flex:1;align-content:start;overflow:auto}
+section h3{font-size:14px;margin:6px 0 8px;color:#ff9f45}
+.f{display:grid;grid-template-columns:104px 1fr;gap:4px 10px;align-items:center;margin-bottom:9px}.f>label,.f>span:first-child{color:#86a5a5}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}#set .seg button{padding:0 4px}
+.h{color:#86a5a5;font-size:12px;margin:0 0 9px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#4cc9f0;margin-right:7px}
+#foot{padding:12px 18px;display:flex;gap:10px;align-items:center;border-top:1px solid #1a363c}#foot p{margin:0;flex:1}
+#err{display:none;margin:0 18px 10px;padding:9px 12px;background:#4a1c30;border-radius:3px;align-items:center;gap:12px}#err p{margin:0;flex:1}
+#tabs{display:none;gap:4px;padding:0 18px 12px}#tabs button{flex:1}
+#path{display:none}
+#set.dialog{left:230px;top:92px;width:820px;max-height:590px;border-radius:6px;box-shadow:0 12px 50px #000;border:1px solid #28474e}.dialog #body{grid-template-columns:1fr 1fr}.dialog #s3{grid-column:1/3}.dialog #s3 .two{display:grid;grid-template-columns:1fr 1fr;gap:0 26px}
+#set.drawer{left:970px;top:46px;width:310px;height:674px;border-left:1px solid #28474e}.drawer #tabs{display:flex}.drawer #body{grid-template-columns:1fr}.drawer section{display:none}.drawer section.cur{display:block}.drawer .f{grid-template-columns:1fr}.drawer #foot,.drawer #err{flex-wrap:wrap}
+#set.page{left:0;top:46px;width:1280px;height:674px}.page #body{grid-template-columns:1fr 1fr 1fr;gap:0 44px;padding:0 40px}.page header{padding:20px 40px 12px}.page #foot{padding:14px 40px}.page #err{margin:0 40px 14px}
+.page #path{display:flex;align-items:center;gap:0;padding:4px 40px 22px}#path div{background:#142c32;border-radius:4px;padding:10px 14px;min-width:190px}#path b{display:block;font-size:12px;color:#86a5a5;font-weight:400}#path i{flex:1;height:2px;background:#4cc9f0}
+#path .bad{background:#4a1c30}
+</style></head><body>
+<div class="ctl">
+<div id="where"><b>Impostazioni</b><button data-v="dialog">1. Finestra al centro</button><button data-v="drawer">2. Pannello laterale</button><button data-v="page">3. Pagina intera</button></div>
+<div id="case"><b>Prova</b><button data-v="ok">Tutto a posto</button><button data-v="busy">Driver occupato</button><button data-v="gone">Scheda scollegata</button><button data-v="ext">Clock esterno</button></div>
+<div id="size"><b>Dimensione</b><button data-v="0">Adatta</button><button data-v="0.75">75%</button><button data-v="1">100%</button><button data-v="1.5">150%</button></div>
+</div>
+<div id="win"><div id="bar"><span>MorphDrum</span><i aria-hidden="true">&#8211;</i><i aria-hidden="true">&#9633;</i><i aria-hidden="true">&#10005;</i></div>
+<div id="view"><div id="stage"><div id="shade"></div>
+<div id="set" role="dialog" aria-label="Audio and MIDI"><header><h2>Audio and MIDI</h2><button id="close">Close</button></header>
+<div id="tabs"><button data-t="s1">Audio</button><button data-t="s2">MIDI</button><button data-t="s3">Recording</button></div>
+<div id="err"><p></p><button id="retry">Try again</button></div>
+<div id="path"><div><b>Clock</b><span id="p1"></span></div><i></i><div><b>Notes and Launchpad</b><span id="p2"></span></div><i></i><div><b>MorphDrum</b><span>8 voices, 48 steps</span></div><i></i><div id="p3b"><b>Audio output</b><span id="p3"></span></div></div>
+<div id="body">
+<section id="s1"><h3>Audio</h3>
+<div class="f"><label for="drv">Driver</label><select id="drv"><option>ASIO</option><option>Windows Audio</option><option>Windows Audio (Exclusive Mode)</option><option>Windows Audio (Low Latency Mode)</option><option>DirectSound</option></select></div>
+<div class="f"><label for="dev">Device</label><select id="dev"></select></div>
+<div class="f"><label for="out">Output</label><select id="out"></select></div>
+<div class="f"><label for="sr">Sample rate</label><select id="sr"><option value="44100">44.1 kHz</option><option value="48000" selected>48 kHz</option><option value="88200">88.2 kHz</option><option value="96000">96 kHz</option></select></div>
+<div class="f"><label for="buf">Buffer</label><select id="buf"></select></div>
+<div class="f"><span></span><div class="seg"><button id="panel">ASIO panel</button><button id="test">Test tone</button></div></div></section>
+<section id="s2"><h3>MIDI</h3>
+<div class="f"><label for="min">Notes from</label><select id="min"><option>off</option><option>MIDI keyboard</option><option>Scarlett 2i2 USB</option></select></div>
+<p class="h">C1 to G1 play the eight voices.</p>
+<div class="f"><span>Clock</span><div class="seg" id="clk"><button data-v="int">Internal</button><button data-v="ext">MIDI clock</button></div></div>
+<div class="f"><label for="cin">Clock from</label><select id="cin"><option>Scarlett 2i2 USB</option><option>MIDI keyboard</option></select></div>
+<div class="f"><span>Start / Stop</span><button id="ss" aria-pressed="true">Follow</button></div>
+<div class="f"><span>Launchpad</span><button id="lp">Off</button></div>
+<p class="h" id="lpt"></p></section>
+<section id="s3"><h3>Recording</h3><div class="two"><div>
+<div class="f"><span>Folder</span><button style="text-align:left">Music\MorphDrum</button></div>
+<div class="f"><label for="fmt">Format</label><select id="fmt"><option>WAV, 24 bit</option><option>WAV, 16 bit</option><option>WAV, 32 bit float</option></select></div></div><div>
+<div class="f"><span>Start</span><div class="seg" id="rs"><button data-v="0">At once</button><button data-v="1">With Play</button></div></div>
+<div class="f"><label for="rl">Stop after</label><select id="rl"><option>by hand</option><option>8 bars</option><option>16 bars</option><option>32 bars</option><option>64 bars</option></select></div></div></div></section>
+</div><div id="foot"><p id="stat"></p><button id="onoff"></button></div></div>
+</div></div></div>
+<script>
+const SRC={view:/*VIEW*/0,engine:/*ENGINE*/0};
+const $=s=>document.querySelector(s),buf={d:new Float32Array(16384),p:new Float32Array(32),s:new Float32Array(128)};
+const A={drv:'ASIO',busy:'',on:1,clock:'int',ext:128,rec:0,t:0,wait:0,name:'',withPlay:0,where:'dialog'};
+let scale=1;const parts={};
+function Buf(n){const b=buf[n];this.peek=(c,i,k)=>k===1?b[i]:Array.from(b.subarray(i,i+k));this.poke=(c,i,v)=>[].concat(v).forEach((x,j)=>{b[i+j]=x});this.send=()=>{}}
+function Task(f){let h=0,r=0;this.interval=100;this.schedule=ms=>{h=setTimeout(f,ms)};this.cancel=()=>{clearTimeout(h);clearInterval(r)};this.repeat=()=>{r=setInterval(f,this.interval)}}
+function File(){this.isopen=false}
+function script(src,mg,outlet,extra){return new Function('mgraphics','outlet','Buffer','Task','File','arrayfromargs','post','A',
+ `var messagename='',autowatch,inlets,outlets,inlet=0;${src.replace(/this\.patcher/g,'{filepath:""}')}\n${extra||''}
+ return{msg(n,...a){messagename=n;const f=n!=='anything'&&/^[a-z]\\w*$/.test(n)&&(()=>{try{return eval(n)}catch(e){}})();return typeof f==='function'?f(...a):anything(...a)},run:s=>eval(s)}`)(mg,outlet,Buf,Task,File,a=>Array.from(a),()=>{},A)}
+function mg(cv,w,h){const c=cv.getContext('2d');let px=0,py=0,q=0,f='',z=12,b='';const font=()=>{c.font=`${b} ${z}px "${f}"`};
+ const o={size:[w,h],init(){},redraw(){if(!q){q=1;requestAnimationFrame(()=>{q=0;o.go()})}},go(){const k=scale*(devicePixelRatio||1),W=Math.round(w*k),H=Math.round(h*k);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}c.setTransform(k,0,0,k,0,0);c.clearRect(0,0,w,h);c.beginPath();o.paint&&o.paint()},
+ set_source_rgba(r,g,b,a){c.fillStyle=c.strokeStyle=`rgba(${r*255},${g*255},${b*255},${a===undefined?1:a})`},set_source(p){c.fillStyle=p.g},
+ rectangle(x,y,w,h){c.rect(x,y,w,h)},rectangle_rounded(x,y,w,h,r){c.roundRect(x,y,Math.max(0,w),Math.max(0,h),r/2)},fill(){c.fill();c.beginPath()},stroke(){c.stroke();c.beginPath()},set_line_width(v){c.lineWidth=v},
+ move_to(x,y){px=x;py=y;c.moveTo(x,y)},line_to(x,y){c.lineTo(x,y)},close_path(){c.closePath()},arc(...a){c.arc(...a)},select_font_face(n,s,w){f=n;b=w},set_font_size(v){z=v;font()},
+ text_measure(s){return[c.measureText(s).width,z]},show_text(s){font();c.fillText(s,px,py);c.beginPath()},save(){c.save()},restore(){c.restore()},translate(x,y){c.translate(x,y)},
+ pattern_create_linear(a,b,d,e){const g=c.createLinearGradient(a,b,d,e);return{g,add_color_stop_rgba(p,r,gg,b,a){g.addColorStop(p,`rgba(${r*255},${gg*255},${b*255},${a})`)}}}};return o}
+// ---------- the top bar of the program (the other parts are those of MorphDrum for Max) ----------
+const TOP=`PARTS.top=()=>{
+ const app=(...a)=>send('app',...a),bad=A.busy||!A.on;
+ rect(0,0,1280,46,BAR);text('MorphDrum',20,30,19,TX,0,true);
+ button(142,10,54,26,playing?'Stop':'Play',playing,()=>send('play'));
+ button(200,10,82,26,A.rec?'':A.wait?'Waiting':'Rec',A.rec||A.wait,()=>app('rec'),CM);
+ if(A.rec)text(Math.floor(A.t/60)+':'+String(Math.floor(A.t%60)).padStart(2,'0'),248,27.5,13,DARK,1,true);
+ if(!A.wait)disc(A.rec?218:222,23,4.5,A.rec?DARK:CM);
+ text(tempo.toFixed(1)+' BPM',294,28,14,A.clock==='ext'?CB:TX,0,true);
+ if(A.clock==='int'){let ly=0,t0=tempo;zone(286,6,88,34,{down:(x,y)=>{ly=y;t0=tempo},drag:(x,y,fine)=>{t0=Math.max(20,Math.min(300,t0+(ly-y)*(fine?0.1:0.5)));ly=y;send('bpm',Math.round(t0*10)/10)}})}
+ button(380,10,66,26,A.clock==='ext'?'MIDI clk':'Internal',A.clock==='ext',()=>app('clock'),CB);
+ button(462,10,70,26,C.Steps+' steps',0,null);
+ {let ly=0,t0=0;zone(462,10,70,26,{down:(x,y)=>{ly=y;t0=C.Steps},drag:(x,y)=>{t0=Math.max(1,Math.min(64,t0+(ly-y)/5));ly=y;if(Math.round(t0)!==C.Steps)send('control','Steps',Math.round(t0))},dbl:()=>send('control','Steps',48)})}
+ button(536,10,46,26,RATES[C.Rate],0,()=>send('control','Rate',(C.Rate+1)%5));
+ button(586,10,72,26,'Seed '+C.Seed,0,()=>send('newseed'));
+ button(674,10,48,26,'Open',0,()=>send('say','Open: the files of MorphDrum for Max'));
+ button(726,10,46,26,'Save',0,()=>send('say','Save'));
+ button(776,10,86,26,'Export MIDI',0,()=>send('say','Export MIDI'));
+ button(878,10,78,26,'Launchpad',C.Launchpad,()=>app('lp'));
+ rect(960,10,168,26,bad?hex('#4a1c30'):BTN,3);disc(974,23,4,bad?CM:CB);text(bad?(A.busy?'No audio':'Audio off'):A.label,985,27.5,13,TX,0);zone(960,10,168,26,{down:()=>app('settings')});
+ const px=d=>1142+120*Math.max(0,Math.min(1,(d+60)/66)),put=x=>send('control','Level',Math.round(Math.max(-60,Math.min(6,(x-1142)/120*66-60))*10)/10);
+ [0,1].forEach(i=>{rect(1142,14+i*11,120,7,TRK,3);if(meter[i]>-60)rect(1142,14+i*11,Math.max(6,px(meter[i])-1142),7,meter[i]>-0.5?CM:CB,3)});
+ rect(px(C.Level)-2,9,4,28,TX,2);zone(1134,4,134,38,{down:put,drag:put,dbl:()=>send('control','Level',-5)});
+};`;
+const eng=script(SRC.engine,null,(o,n,...a)=>{if(o===4)all(n,...a);else if(o===0)sys(n,...a);else if(o===2)seq(n,...a)});
+const RECT={top:[0,0,1280,46],hero:[0,46,970,334],morph:[0,380,970,52],lane:[0,432,550,288],voice:[550,432,420,288],side:[970,46,310,674]};
+for(const p in RECT){const[x,y,w,h]=RECT[p],cv=document.createElement('canvas');cv.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${h}px`;cv.setAttribute('role','img');cv.setAttribute('aria-label',p);$('#stage').prepend(cv);
+ const g=mg(cv,w,h),v=script(SRC.view,g,(o,n,...a)=>{if(n==='app')app(...a);else eng.msg(n,...a)},p==='top'?TOP:'');parts[p]=v;g.paint=()=>v.run('paint()');v.g=g;
+ const at=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/scale,(e.clientY-r.top)/scale]};
+ cv.onpointerdown=e=>{try{cv.setPointerCapture(e.pointerId)}catch(_){}v.msg('onclick',...at(e),1,0,e.shiftKey)};cv.onpointermove=e=>{if(e.buttons)v.msg('ondrag',...at(e),1,0,e.shiftKey)};cv.onpointerup=e=>v.msg('ondrag',...at(e),0,0,e.shiftKey);cv.ondblclick=e=>v.msg('ondblclick',...at(e))}
+function all(...m){for(const p in parts)parts[p].msg(...m)}
+const topBar=()=>parts.top.g.redraw();
+// ---------- a stand-in for the sequencer: position, morph, hits, meters (no sound) ----------
+let pos=0,m=0,at=0,count=-1,peak=0,lt=performance.now();
+function seq(n,v){if(n==='mset')m=v%2}
+function sys(n,v){if(n==='tempo')eng.msg('settempo',v);else if(n==='play'){pos=0;count=-1;eng.msg('running',v);if(v&&A.wait){A.wait=0;startRec()}if(!v&&A.rec)stopRec()}else if(n==='audio')eng.msg('dspon',1)}
+setInterval(()=>{const now=performance.now(),dt=Math.min(.2,(now-lt)/1000);lt=now;const C=eng.run('C'),on=eng.run('playing'),bpm=eng.run('tempo'),spb=[2,3,4,6,8][C.Rate],s=buf.s;peak*=.82;
+ if(A.rec){A.t+=dt;topBar()}
+ s[3]=on?1:0;if(on){pos+=dt*bpm/60*spb;const bars=dt*bpm/240/[1,2,4,8,16,32,64][C.Bars];if(C.Motion===1)m+=bars;if(C.Motion===2)m-=bars;if(m>1||m<0){m=Math.max(0,Math.min(1,m));if(C.Ping)eng.msg('control','Motion',C.Motion===1?2:1)}
+  s[2]=m;const k=Math.floor(pos);while(count<k){count++;const i=count%C.Steps,cy=Math.floor(count/C.Steps);if(!C.When||!i)at=m;s[0]=i;s[1]=cy;s[6]=at;for(let t=0;t<8;t++){const q={mu:at,mut:C.Mutate/100,seed:C.Seed,len:C.Steps,grp:C.Groups};A.q=q;const h=eng.run(`(()=>{const s=stepAt(D,${t},${i},${cy},A.q);return s&&!mute[${t}]&&plays(s,${t},${i},${cy},A.q)?s.v[0]:0})()`);if(h||buf.p[8+t]){s[8+t]++;peak=Math.max(peak,(h||.8)*.55)}}}}
+ const lv=(A.busy||!A.on?0:peak)*Math.pow(10,(C.Level+5)/20);parts.top.msg('meter',0,lv);parts.top.msg('meter',1,lv*.93)},40);
+// ---------- the program ----------
+const DEV={ASIO:['Focusrite USB ASIO','Focusrite Thunderbolt ASIO','Realtek ASIO'],w:['Speakers (Focusrite USB Audio)','Speakers (Realtek Audio)']};
+const opts=(e,l,s)=>{e.innerHTML='';l.forEach(x=>{const o=document.createElement('option');[o.value,o.textContent]=[].concat(x,x);if(o.value===String(s))o.selected=true;e.append(o)})};
+const press=(e,v)=>e.querySelectorAll('button').forEach(b=>{const on=b.dataset.v===String(v);b.setAttribute('aria-pressed',on);if(e.closest('#set'))b.className=on?'hi':''});
+function devices(){A.drv=$('#drv').value;opts($('#dev'),A.drv==='ASIO'?DEV.ASIO:DEV.w);$('#panel').style.visibility=A.drv==='ASIO'?'':'hidden';show()}
+function show(){const sr=+$('#sr').value,b=+($('#buf').value||256);opts($('#buf'),[32,64,128,256,512,1024].map(n=>[n,`${n} samples, ${(n/sr*1000).toFixed(1)} ms`]),b);opts($('#out'),['Out 1 + 2 (stereo)']);
+ const d=$('#dev').value,ms=(b/sr*1000).toFixed(1);A.label=`${A.drv==='ASIO'?'ASIO':A.drv==='DirectSound'?'DirectS.':'Windows'}, ${sr/1000} kHz, ${b}`;
+ const why=A.busy==='busy'?`${d} is in use by another program. Close it there, or choose another driver.`:A.busy==='gone'?`${d} is not connected. The pattern goes on without sound.`:'';
+ $('#err').style.display=why?'flex':'none';$('#err p').textContent=why;const ok=!why&&A.on;
+ $('#stat').innerHTML=`<span class="dot" style="background:${ok?'#4cc9f0':'#f25f9c'}"></span>`;$('#stat').append(ok?`Audio on. Buffer ${ms} ms.`:why?'No audio.':'Audio off.');$('#onoff').textContent=A.on?'Audio off':'Audio on';
+ press($('#clk'),A.clock);$('#cin').disabled=$('#ss').disabled=A.clock==='int';[$('#cin'),$('#ss')].forEach(e=>e.style.opacity=A.clock==='int'?.45:1);press($('#rs'),A.withPlay);
+ const lp=eng.run('C').Launchpad;$('#lp').textContent=lp?'On':'Off';$('#lp').className=lp?'hi':'';$('#lpt').textContent=lp?'Launchpad Mini MK3 found.':'Found by itself when it is connected.';
+ $('#p1').textContent=A.clock==='ext'?'MIDI clock, '+$('#cin').value:'Internal';$('#p2').textContent=[$('#min').value==='off'?'':$('#min').value,lp?'Launchpad':''].filter(Boolean).join(', ')||'off';$('#p3').textContent=why?'No audio':d;$('#p3b').className=why?'bad':'';topBar()}
+function open_(v){$('#set').className=A.where+(v?' on':'');$('#shade').style.display=v&&A.where==='dialog'?'block':'none';A.open=v;press($('#where'),A.where)}
+function clock(v){A.clock=v;if(v==='ext')eng.msg('settempo',A.ext);show()}
+function startRec(){A.rec=1;A.t=0;topBar()}
+function stopRec(){A.rec=0;A.n=(A.n||0)+1;eng.msg('say',`saved MorphDrum_${String(A.n).padStart(2,'0')}.wav`);topBar()}
+function app(n){if(n==='rec'){if(A.rec)stopRec();else if(A.wait)A.wait=0;else if(A.withPlay&&!eng.run('playing'))A.wait=1;else startRec();topBar()}else if(n==='clock')clock(A.clock==='int'?'ext':'int');else if(n==='settings')open_(!A.open);else if(n==='lp'){eng.msg('control','Launchpad',eng.run('C').Launchpad?0:1);show()}}
+function fit(){const f=+A.size||0;scale=f||Math.min(1.5,(document.body.clientWidth-34)/1280);$('#win').style.width=1280*scale+2+'px';$('#view').style.height=720*scale+'px';$('#stage').style.transform=`scale(${scale})`;for(const p in parts)parts[p].g.redraw()}
+$('#where').onclick=e=>{if(e.target.dataset.v){A.where=e.target.dataset.v;open_(1)}};
+$('#case').onclick=e=>{const v=e.target.dataset.v;if(!v)return;press($('#case'),v);A.busy=v==='busy'||v==='gone'?v:'';A.on=1;clock(v==='ext'?'ext':'int')};
+$('#size').onclick=e=>{if(e.target.dataset.v){A.size=e.target.dataset.v;press($('#size'),A.size);fit()}};
+$('#drv').onchange=()=>{if(A.busy==='busy'){A.busy='';press($('#case'),'ok')}devices()};['#dev','#sr','#buf','#min','#cin'].forEach(s=>$(s).onchange=show);
+$('#clk').onclick=e=>{if(e.target.dataset.v)clock(e.target.dataset.v)};$('#rs').onclick=e=>{if(e.target.dataset.v){A.withPlay=+e.target.dataset.v;show()}};
+$('#lp').onclick=()=>app('lp');$('#ss').className='hi';$('#ss').onclick=e=>{const v=e.target.textContent==='Follow';e.target.textContent=v?'Ignore':'Follow';e.target.className=v?'':'hi'};
+$('#close').onclick=()=>open_(0);$('#shade').onclick=()=>open_(0);$('#onoff').onclick=()=>{A.on=A.on?0:1;show()};$('#retry').onclick=()=>{A.busy='';press($('#case'),'ok');show()};$('#test').onclick=()=>{peak=.6};
+$('#tabs').onclick=e=>{if(e.target.dataset.t)tab(e.target.dataset.t)};function tab(t){document.querySelectorAll('section').forEach(s=>s.classList.toggle('cur',s.id===t));$('#tabs').querySelectorAll('button').forEach(b=>b.className=b.dataset.t===t?'hi':'')}
+addEventListener('keydown',e=>{if(e.key==='Escape')open_(0);if(e.key===' '&&!/BUTTON|SELECT/.test(e.target.tagName)){e.preventDefault();eng.msg('play')}});addEventListener('resize',fit);
+for(const p in parts){parts[p].msg('view',p);parts[p].msg('bufs','d','p','s')}
+eng.msg('bufs','d','p','s');eng.msg('init');eng.msg('control','Morph',50);eng.msg('select',3);eng.msg('dspon',1);
+tab('s1');devices();press($('#case'),'ok');press($('#size'),0);fit();open_(1);
+</script></body></html>
